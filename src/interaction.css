@@ -1,0 +1,173 @@
+/**
+ * [INPUT]: 依赖 scene.html 约定的类名 .house/.window-glow/.halo；依赖 interaction.js 创建的 .gv-caption、.gv-sparks、.house-body
+ * [OUTPUT]: 提供 .house.lit 点亮效果、悬停与焦点反馈、字幕气泡与粒子的样式和动画
+ * [POS]: 交互层唯一样式表。只在 .lit 与交互元素上声明，不写窗户/光晕的默认外观，那些归 scene.html
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+/* ---------- 房子：可点击反馈 ---------- */
+#village .house {
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#village .house .house-body {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.3s ease;
+}
+
+#village .house:hover .house-body {
+  filter: brightness(1.08);
+}
+
+#village .house:focus-visible .house-body {
+  filter: drop-shadow(0 0 6px #fff3c4) drop-shadow(0 0 14px #ffc861);
+}
+
+/* ---------- 点亮状态 ---------- */
+#village .house .halo {
+  transition: opacity 0.7s ease;
+}
+
+#village .house.lit .halo {
+  opacity: 1 !important;
+}
+
+#village .house.lit .house-body {
+  transform: scale(1.025);
+}
+
+#village .house.lit .window-glow {
+  opacity: 1;
+  filter: brightness(1.25) drop-shadow(0 0 5px #ffb73d) drop-shadow(0 0 12px rgba(255, 183, 61, 0.7));
+  animation: gv-flicker 2.6s ease-in-out infinite;
+}
+
+#village .house.lit .window:nth-child(2n) .window-glow {
+  animation-delay: -0.9s;
+}
+
+#village .house.lit .window:nth-child(3n) .window-glow {
+  animation-delay: -1.7s;
+}
+
+@keyframes gv-flicker {
+  0%, 100% { opacity: 1; }
+  18% { opacity: 0.86; }
+  34% { opacity: 1; }
+  52% { opacity: 0.92; }
+  71% { opacity: 1; }
+  86% { opacity: 0.88; }
+}
+
+#village .house .house-body.gv-bounce {
+  animation: gv-bounce 0.7s cubic-bezier(0.28, 0.84, 0.42, 1);
+}
+
+@keyframes gv-bounce {
+  0% { transform: scale(1, 1); }
+  25% { transform: scale(1.06, 0.94); }
+  50% { transform: scale(0.97, 1.07) translateY(-6px); }
+  75% { transform: scale(1.03, 0.98); }
+  100% { transform: scale(1.025, 1.025); }
+}
+
+/* ---------- 字幕气泡 ---------- */
+.gv-caption {
+  position: fixed;
+  left: 50%;
+  bottom: max(24px, env(safe-area-inset-bottom));
+  z-index: 30;
+  box-sizing: border-box;
+  max-width: min(92vw, 460px);
+  padding: 12px 22px 14px;
+  border: 2px solid #ffd98a;
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(36, 31, 74, 0.94), rgba(20, 22, 54, 0.94));
+  color: #fff6e0;
+  font: 400 15px/1.45 Georgia, "Times New Roman", serif;
+  text-align: center;
+  text-wrap: balance;
+  box-shadow: 0 0 0 4px rgba(214, 62, 62, 0.55), 0 10px 30px rgba(0, 0, 20, 0.5), 0 0 28px rgba(255, 190, 90, 0.35);
+  opacity: 0;
+  transform: translate(-50%, 16px) scale(0.96);
+  pointer-events: none;
+  transition: opacity 0.35s ease, transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.gv-caption.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}
+
+.gv-caption-name {
+  display: block;
+  margin-bottom: 2px;
+  color: #ffd98a;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+/* ---------- 粒子 ---------- */
+.gv-sparks {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.gv-spark,
+.gv-flake {
+  position: absolute;
+  opacity: 0;
+  animation: gv-pop var(--dur, 1s) ease-out forwards;
+}
+
+.gv-spark {
+  background: radial-gradient(circle, #fff 0 30%, #ffd98a 60%, #ffb73d 100%);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  filter: drop-shadow(0 0 4px #ffcf6b);
+}
+
+.gv-flake {
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.9);
+}
+
+@keyframes gv-pop {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.3) rotate(0deg); }
+  15% { opacity: 1; }
+  55% { opacity: 1; transform: translate(calc(var(--dx) * 0.85), var(--dy)) scale(1) rotate(120deg); }
+  100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 70px)) scale(0.6) rotate(220deg); }
+}
+
+/* ---------- 减少动态效果 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  #village .house .house-body,
+  #village .house .halo,
+  .gv-caption {
+    transition: opacity 0.2s ease, filter 0.2s ease;
+  }
+
+  #village .house.lit .house-body {
+    transform: none;
+  }
+
+  #village .house.lit .window-glow {
+    animation: none;
+  }
+
+  .gv-caption,
+  .gv-caption.is-visible {
+    transform: translateX(-50%);
+  }
+
+  .gv-sparks {
+    display: none;
+  }
+}

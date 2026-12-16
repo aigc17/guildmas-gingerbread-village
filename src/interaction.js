@@ -1,12 +1,13 @@
 /**
- * [INPUT]: 读取页面控件、Three.js 相机和 village 返回的房屋。
- * [OUTPUT]: 同步点灯、祝福、昼夜、视角与音乐。
+ * [INPUT]: 读取页面控件、Three.js 相机、village 场景与 skyShow 远景。
+ * [OUTPUT]: 同步点灯、祝福、昼夜、乘车视角、烟花与音乐。
  * [POS]: 运行入口。让画布、键盘和触控共享状态。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {village} from './village.js'
+import {skyShow} from './sky.js'
 const $=s=>document.querySelector(s)
 const canvas=$('#world'), sky=$('#sky'), status=$('[role=status]')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -22,6 +23,7 @@ orbit.maxPolarAngle=1.39
 orbit.minZoom=.74
 orbit.maxZoom=2.5
 function reset(){
+  if(!orbit.enabled)ride(false)
   camera.position.set(3.3,16.8,34)
   orbit.target.set(0,1.8,0)
   camera.zoom=1
@@ -30,8 +32,8 @@ function reset(){
 }
 reset()
 $('#reset').onclick=reset
-const fill=new T.HemisphereLight(0xfff6ff,0xcc99cf,1.35)
-const key=new T.DirectionalLight(0xffdfb9,1.86)
+const fill=new T.HemisphereLight(0xbdd7ff,0xb2a1eb,1.12)
+const key=new T.DirectionalLight(0xffdfb9,1.33)
 key.position.set(-6,12,5)
 key.castShadow=true
 key.shadow.mapSize.set(1024,1024)
@@ -40,19 +42,57 @@ key.shadow.normalBias=.025
 const rim=new T.DirectionalLight(0x9bccff,1.35)
 rim.position.set(4,6,-5)
 scene.add(fill,key,rim)
-const {homes,tick}=village(scene)
+const {homes,tick,cars,cabView}=village(scene)
+const skyLayer=skyShow(sky)
+renderer.autoClear=false
+const cab=new T.PerspectiveCamera(76,1,.06,100)
+let riding=false
+function ride(active){
+  riding=active
+  orbit.enabled=!active
+  if(!homes.some(h=>h.lit))hint()
+  document.body.classList.toggle('riding',active)
+  $('#ride').setAttribute('aria-pressed',active)
+  $('#ride span').textContent=active?'Exit train':'Ride train'
+}
+$('#ride').onclick=()=>ride(!riding)
+addEventListener('keydown',e=>{if(e.key==='Escape')ride(false)})
+// 窗口的柔光沿镜头方向展开，墙面负责遮挡。
+const glow=document.createElement('canvas')
+glow.width=glow.height=96
+const brush=glow.getContext('2d')
+const fade=brush.createRadialGradient(48,48,0,48,48,48)
+fade.addColorStop(0,'#ffdf8aaa')
+fade.addColorStop(.42,'#ff9a3733')
+fade.addColorStop(1,'#ff751700')
+brush.fillStyle=fade
+brush.fillRect(0,0,96,96)
+const bloom=new T.SpriteMaterial({map:new T.CanvasTexture(glow),blending:T.AdditiveBlending,depthWrite:false})
+for(const h of homes){
+  h.halos=new T.Group()
+  h.halos.visible=false
+  h.g.add(h.halos)
+  for(const x of [-.98,.98,0]){
+    const glow=new T.Sprite(bloom)
+    glow.position.set(x,x?1.22:2.83,1.49)
+    glow.scale.setScalar(2.38)
+    h.halos.add(glow)
+  }
+}
 const names=['Cinnamon Cottage','Peppermint Chapel','Gumdrop Manor']
 const greetings=['Sweet cheer to every guild member. Happy Guildmas!','Warm windows, warm hearts. Merry Guildmas!','Snow outside, glow inside. Happy Guildmas!']
 const controls=$('section')
 let day=false
 function hint(){
-  status.textContent=innerWidth<640?'Tap a house to light it · Drag to orbit':'Light all three houses for a surprise  ·  Drag to orbit'
+  status.textContent=riding?'All aboard! Light the windows as you pass.':innerWidth<640?'Tap a house to light it · Drag to orbit':'Light all three houses for a surprise  ·  Drag to orbit'
 }
 hint()
 function toggle(i){
   const home=homes[i]
   home.lit=!home.lit
-  home.light.intensity=home.lit?6:0
+  home.halos.visible=home.lit
+  home.glass.emissive.set(home.lit?0xffae30:0x130e24)
+  home.light.intensity=home.lit?5.5:0
   home.glass.color.set(home.lit?0xffed88:0x664458)
   controls.children[i].setAttribute('aria-pressed',home.lit)
   const count=homes.filter(h=>h.lit).length
@@ -70,10 +110,12 @@ names.forEach((name,i)=>{
   button.onclick=()=>toggle(i)
   controls.append(button)
 })
+const targets=[...homes.map(h=>h.g),...cars]
 const ray=new T.Raycaster()
 function hit(e){
-  ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},camera)
-  const first=ray.intersectObjects(scene.children,true).find(h=>h.object.isMesh&&!h.object.material.transparent&&h.object.parent.visible)
+  ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},riding?cab:camera)
+  const first=ray.intersectObjects(targets,true).find(h=>h.object.isMesh&&!h.object.material.transparent&&h.object.parent.visible)
+  if(cars.includes(first?.object.parent))return homes.length
   return homes.findIndex(h=>h.g===first?.object.parent)
 }
 let start
@@ -87,43 +129,23 @@ canvas.addEventListener('pointermove',e=>{
 canvas.addEventListener('pointerup',e=>{
   if(start&&start.pointerId===e.pointerId){
     const i=hit(e)
-    if(i>=0)toggle(i)
+    if(i===homes.length)ride(!riding)
+    else if(i>=0)toggle(i)
   }
   canvas.style.cursor='grab'
   start=null
 })
-// 夜空与远景保持在相机后方。
-function skyPaint(){
-  const w=sky.width=innerWidth,h=sky.height=innerHeight
-  const ctx=sky.getContext('2d')
-  const wash=ctx.createLinearGradient(0,0,0,h)
-  const colors=day?['#8ed4ed','#fff1cf','#95d3e1']:['#0c1434','#34467c','#141b3a']
-  colors.forEach((c,i)=>wash.addColorStop(i*.5,c))
-  ctx.fillStyle=wash
-  ctx.fillRect(0,0,w,h)
-  const x=w*.19,y=h*.26,r=Math.min(w,h)*.046
-  const halo=ctx.createRadialGradient(x,y,r,x,y,4*r)
-  halo.addColorStop(0,'#ffdf9455');halo.addColorStop(1,'#ffd79100')
-  ctx.fillStyle=halo;ctx.fillRect(0,0,w,h)
-  ctx.fillStyle=day?'#fffabb':'#fff2ce'
-  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()
-  for(let j=0;j<3;j++){
-    ctx.fillStyle=day?['#a2cde0','#92bcd2','#84b4cb'][j]:['#283965','#212e58','#182444'][j]
-    ctx.beginPath();ctx.moveTo(0,h)
-    for(let i=0;i<=80;i++){
-      ctx.lineTo(i*w/80,h*(.51+j*.1)+Math.min(w,h)*(.045*Math.sin(i*.49+4*j)+.018*Math.sin(i*1.65)))
-    }
-    ctx.lineTo(w,h);ctx.fill()
-  }
-}
 function resize(){
   const w=innerWidth,h=innerHeight
   const a=w/h,s=Math.max(9.2/a,9.35)
   Object.assign(camera,{left:-s*a,right:s*a,top:s,bottom:-s})
   camera.updateProjectionMatrix()
+  cab.aspect=a
+  cab.fov=a<1?89:76
+  cab.updateProjectionMatrix()
   renderer.setPixelRatio(Math.min(devicePixelRatio,2,2400/w))
   renderer.setSize(w,h,false)
-  skyPaint()
+  skyLayer.resize(day)
 }
 resize()
 addEventListener('resize',resize)
@@ -131,9 +153,10 @@ $('#sun').onclick=e=>{
   day=!day
   document.body.classList.toggle('day',day)
   e.currentTarget.setAttribute('aria-pressed',day)
-  fill.intensity=day?2:1.35
-  key.intensity=day?2.75:1.86
-  skyPaint()
+  fill.color.set(day?0xfff6ff:0xbdd7ff)
+  fill.intensity=day?1.82:1.12
+  key.intensity=day?2.3:1.33
+  skyLayer.resize(day)
 }
 // 由用户手势启动原创八音盒旋律。
 let audio,playing=false,timer,index=0
@@ -171,11 +194,13 @@ const flurry=new T.BufferGeometry()
 flurry.setAttribute('position',new T.BufferAttribute(flakes,3))
 const snow=new T.Points(flurry,new T.PointsMaterial({size:.069,transparent:true,opacity:.66,depthWrite:false}))
 scene.add(snow)
-let last=0,elapsed=0
+let last=0,elapsed=0,trainTime=0
 function frame(now){
   requestAnimationFrame(frame)
   if(now-last<30)return
-  if(!reduced)elapsed+=Math.min((now-last)*.001,.08)
+  const dt=Math.min((now-last)*.001,.08)
+  if(!reduced)elapsed+=dt
+  if(!reduced||riding)trainTime+=dt
   last=now
   orbit.update()
   if(!reduced){
@@ -183,7 +208,11 @@ function frame(now){
     flurry.attributes.position.needsUpdate=true
   }
   snow.position.x=.65*Math.sin(elapsed)
-  tick(elapsed)
-  renderer.render(scene,camera)
+  tick(elapsed,trainTime,riding)
+  if(riding)cabView(cab)
+  snow.material.size=riding?.024:.069
+  renderer.clear()
+  skyLayer.render(renderer,elapsed,homes.every(h=>h.lit))
+  renderer.render(scene,riding?cab:camera)
 }
 requestAnimationFrame(frame)

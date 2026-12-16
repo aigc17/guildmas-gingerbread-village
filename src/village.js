@@ -1,63 +1,13 @@
 /**
- * [INPUT]: 使用 Three.js 几何体与合批工具。
- * [OUTPUT]: 创建雪村、房屋、列车和逐帧更新函数。
+ * [INPUT]: 使用 workshop 造型工具和 crew 角色。
+ * [OUTPUT]: 提供房屋、列车、角色、车载视角和逐帧更新。
  * [POS]: 场景层。按运动边界合批，独立控制每户窗光。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import * as T from 'three'
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-const pi=Math.PI, tau=2*pi, snow=0xfff6eb, red=0xc52839, gold=0xffaf36, pine=0x107064
-const candy=[red,0x20ae96,gold,0xf36796,0x975bc7]
-const cream=new T.MeshBasicMaterial({color:0xffec96})
-const paints=new Map()
-function group(parent,x=0,y=0,z=0){
-  const g=new T.Group()
-  g.position.set(x,y,z)
-  parent.add(g)
-  return g
-}
-function shape(g,geometry,c,x,y,z){
-  if(!c.isMaterial&&!paints.has(c))paints.set(c,new T.MeshStandardMaterial({color:c,roughness:.78}))
-  const m=new T.Mesh(geometry,c.isMaterial?c:paints.get(c))
-  m.position.set(x,y,z)
-  g.add(m)
-  return m
-}
-const box=(g,c,x,y,z,w,h,d)=>shape(g,new T.BoxGeometry(w,h,d),c,x,y,z)
-const tube=(g,c,x,y,z,r,h,top=r,n=24)=>shape(g,new T.CylinderGeometry(top,r,h,n),c,x,y,z)
-function ball(g,c,x,y,z,r,h=r,d=r){
-  const b=shape(g,new T.SphereGeometry(1,12,8),c,x,y,z)
-  b.scale.set(r,h,d)
-  return b
-}
-function ring(g,c,x,y,z,r,s){
-  return shape(g,new T.TorusGeometry(r,s,8,96),c,x,y,z)
-}
-// 静态网格按材质合并，保留组的局部坐标。
-function bake(g){
-  const batches=new Map()
-  g.updateWorldMatrix(true,true)
-  const inv=g.matrixWorld.clone().invert()
-  g.traverse(o=>{
-    if(!o.isMesh)return
-    if(!batches.has(o.material))batches.set(o.material,[])
-    const geo=o.geometry
-    if(!geo.index)geo.setIndex(Array.from({length:geo.attributes.position.count},(_,i)=>i))
-    geo.applyMatrix4(new T.Matrix4().multiplyMatrices(inv,o.matrixWorld))
-    batches.get(o.material).push(geo)
-  })
-  g.clear()
-  for(const [mat,geos] of batches)g.add(new T.Mesh(mergeGeometries(geos),mat))
-}
-function star(g,x,y,z,r){
-  const path=new T.Shape()
-  for(let i=0;i<10;i++){
-    const a=i*pi/5,l=i%2?r*.46:r
-    path[i?'lineTo':'moveTo'](Math.sin(a)*l,Math.cos(a)*l)
-  }
-  path.closePath()
-  return shape(g,new T.ExtrudeGeometry(path,{depth:.08,bevelSize:.025,bevelThickness:.03}),cream,x,y,z)
-}
+import {pi,tau,snow,red,gold,pine,candy,cream,group,shape,box,tube,ball,ring,bake,star} from './workshop.js'
+import {crew} from './crew.js'
+const bulbs=new T.MeshBasicMaterial({color:0xbd6844})
 function tree(g,x,z,h,festive=false){
   const f=group(g,x,0,z)
   f.scale.setScalar(h)
@@ -68,7 +18,7 @@ function tree(g,x,z,h,festive=false){
     tube(f,snow,0,y+.055,0,r*.89,.405,0,9)
     if(festive)for(let j=0;j<9;j++){
       const a=j*tau/9
-      ball(f,j%2?cream:red,r*.86*Math.sin(a),y-.155,r*.86*Math.cos(a),.028)
+      ball(f,j%2?bulbs:red,r*.86*Math.sin(a),y-.155,r*.86*Math.cos(a),.028)
     }
   }
   if(festive)star(g,x,h+.13,z,.23)
@@ -76,12 +26,13 @@ function tree(g,x,z,h,festive=false){
 function windowPane(g,glass,x,y,z){
   box(g,snow,x,y,z,.7,.91,.12)
   box(g,glass,x,y,z+.07,.56,.77,.06)
+  box(g,0xb5def2,x-.16,y+.21,z+.104,.024,.22,.01).rotation.z=-.55
   box(g,0xa04c28,x,y,z+.11,.045,.78,.04)
   box(g,0xa04c28,x,y,z+.11,.57,.05,.04)
   box(g,snow,x,y-.47,z,.81,.12,.3)
 }
 function house(parent,i,x,z,angle){
-  const g=group(parent,x,0,z), glass=new T.MeshBasicMaterial({color:0x704151})
+  const g=group(parent,x,0,z), glass=new T.MeshStandardMaterial({color:0x484572,roughness:.14,metalness:.24})
   g.rotation.y=angle
   const wall=[0xc06a2e,0xe7a467,0xea8092][i], roof=[0x8e3823,red,0xb03259][i]
   box(g,wall,0,1.15,0,3,2.3,2.5)
@@ -109,6 +60,11 @@ function house(parent,i,x,z,angle){
     for(const a of [-.54,.54])windowPane(side,glass,a,1.22,0)
     for(let j=0;j<9;j++)tube(g,j%2?red:snow,s*1.48,.14+j*.25,1.25,.096,.25)
   }
+  const rear=group(g,0,0,-1.26)
+  rear.rotation.y=pi
+  for(const x of [-.8,.8])windowPane(rear,glass,x,1.25,0)
+  ring(rear,pine,0,2.6,.07,.34,.094)
+  ball(rear,red,0,2.28,.15,.115)
   tube(g,glass,0,2.83,1.28,.29,.09).rotation.x=pi/2
   ring(g,snow,0,2.83,1.35,.33,.07)
   box(g,snow,0,.81,1.3,.93,1.64,.12)
@@ -182,9 +138,10 @@ export function village(scene){
   const homes=[house(scene,0,-3.73,.54,.36),house(scene,1,0,-2.41,0),house(scene,2,3.54,.5,-.32)]
   for(let j=0;j<13;j++){
     const a=(j-6)*.21
-    tree(base,5.56*Math.sin(a),-5.56*Math.cos(a),2.2+Math.sin(7*j)**2*2.5)
+    tree(base,5.56*Math.sin(a),-5.56*Math.cos(a),j%3===0?2.35:1.12+.66*Math.sin(7*j)**2)
   }
-  for(const [x,z,h] of [[-5.72,1.86,2.8],[5.69,1.9,2.15],[-4.4,3.65,1.5],[4.04,3.9,1.7],[-1.33,2.25,2.5],[1.32,.97,1.55]])tree(base,x,z,h,true)
+  const festiveTrees=[[-5.72,1.86,2.8],[5.69,1.9,2.15],[-4.4,3.65,1.5],[4.04,3.9,1.7],[-1.33,2.25,2.5],[1.32,.97,1.55]]
+  for(const [x,z,h] of festiveTrees)tree(base,x,z,h,true)
   for(let j=0;j<23;j++){
     const a=(j-11)*.104
     box(base,j%2?snow:0xf47769,3.52*Math.sin(a),.034,1.15+3.52*Math.cos(a),.34,.06,.69).rotation.y=a
@@ -196,11 +153,23 @@ export function village(scene){
   tube(man,0x201e34,0,1.56,0,.47,.09);tube(man,0x201e34,0,1.76,0,.3,.39)
   for(const x of [-.14,.14])ball(man,0x241926,x,1.26,.35,.046)
   tube(man,0xff6800,0,1.16,.5,.087,.32,0).rotation.x=pi/2
+  const droids=crew(scene)
   bake(base)
-  base.children.forEach(m=>{m.receiveShadow=true})
+  base.children.forEach(m=>{m.receiveShadow=true;m.castShadow=true})
   for(const h of homes)h.g.children.forEach(m=>{m.castShadow=true})
   for(const c of cars)c.children.forEach(m=>{m.castShadow=true})
   const puffs=Array.from({length:24},()=>ball(scene,new T.MeshBasicMaterial({color:0xfff3ee,transparent:true,depthWrite:false}),0,0,0,1))
+  const garland=group(scene)
+  for(const [x,z,h] of festiveTrees){
+    for(let j=0;j<3;j++){
+      const radius=h*(.27-j*.045)*.87
+      for(let k=0;k<8;k++){
+        const angle=k*pi/4
+        ball(garland,cream,x+radius*Math.sin(angle),h*(.185+j*.205),z+radius*Math.cos(angle),.087)
+      }
+    }
+  }
+  bake(garland)
   const gift=group(scene)
   // 星光从村庄两侧升起，保持中央教堂可见。
   for(const sign of [-1,1])for(let j=0;j<12;j++){
@@ -210,15 +179,26 @@ export function village(scene){
   }
   for(let j=0;j<5;j++)star(gift,(j-2)*1.26,6.35-Math.abs(j-2)*.46,2,.25)
   bake(gift)
-  function tick(t){
+  const speed=.19
+  function cabView(camera){
+    const engine=cars[0],a=engine.rotation.y
+    camera.position.copy(engine.position)
+    camera.position.y=2.23
+    const look=a+(camera.aspect<1?.71:.79)
+    camera.lookAt(camera.position.x+Math.cos(look),2.12,camera.position.z-Math.sin(look))
+  }
+  function tick(t,trainTime=t,riding=false){
+    droids.animate(t)
+    bulbs.color.set(homes.every(h=>h.lit)?0xffffb0:0xbd6844)
     cars.forEach((car,j)=>{
-      const a=.19*t-.245*j
+      const a=speed*trainTime-.245*j
       car.position.set(rail*Math.sin(a),.04,rail*Math.cos(a))
       car.rotation.y=a
     })
     puffs.forEach((b,j)=>{
       const k=Math.floor(j/8),u=(t*.48+j/8)%1
-      const a=.19*(t-u*2)+.077
+      const a=speed*(trainTime-u*2)+.077
+      b.visible=k!==0||!riding
       if(!k)b.position.set(rail*Math.sin(a),1.6,rail*Math.cos(a))
       else b.position.set(-.94,4.39,-.54).applyMatrix4(homes[k===1?0:2].g.matrix)
       b.position.y+=u*2.2
@@ -226,8 +206,9 @@ export function village(scene){
       b.scale.setScalar(.105+.24*u)
       b.material.opacity=(1-u)*.64
     })
-    gift.visible=homes.every(h=>h.lit)
+    garland.visible=homes.every(h=>h.lit)
+    gift.visible=garland.visible&&!riding
     gift.position.y=.16*Math.sin(t*2)
   }
-  return {homes,tick}
+  return {homes,tick,cars,cabView,bots:droids.bots}
 }

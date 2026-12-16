@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 读取场景模板和昼夜、点灯状态。
- * [OUTPUT]: 定位画布、标题和触控按钮。
+ * [INPUT]: 读取场景模板和乘车、昼夜、点灯状态。
+ * [OUTPUT]: 定位画布、标题、乘车入口和触控按钮。
  * [POS]: 页面布局边界。控件保留画布手势空间。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -37,3 +37,24 @@ section{gap:5px;padding:0 8px}section button{font-size:12px;padding:7px;gap:4px;
 header{left:2%;right:auto;text-align:left}h1{font-size:23px}small{font-size:9px}nav{flex-direction:column}
 section button{font-size:12px;padding:0 10px;min-height:36px}
 [role=status]{font-size:12px;margin-bottom:4px}}
+#ride{padding:0 15px;font-weight:600}
+.riding header{display:none}
+.riding [role=status]{color:white;text-shadow:0 1px 4px #101934,0 0 8px #101934}
+@media(min-width:821px) and (min-aspect-ratio:1/1) and (min-height:571px){
+#ride{position:fixed;left:3%;top:4%}}
+@media(max-height:570px) and (orientation:landscape), (min-aspect-ratio:1/1) and (max-width:820px), (min-width:821px) and (orientation:portrait){
+#ride{position:fixed;left:2%;bottom:5%;padding:0 10px}
+.riding #ride{top:5%;bottom:auto}}
+@media(max-height:570px) and (orientation:landscape){
+#ride{top:22%;bottom:auto}
+}
+
+@media(max-width:820px) and (orientation:portrait){
+.riding nav{top:4%}
+}
+@media(min-height:571px) and (min-aspect-ratio:1/1) and (max-width:1000px){
+#ride{top:16%;bottom:auto}
+}
+@media(min-width:821px) and (orientation:portrait){
+#ride{top:3%;left:2%;bottom:auto}
+}

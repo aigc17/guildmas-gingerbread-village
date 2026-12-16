@@ -1,12 +1,13 @@
 /**
- * [INPUT]: 使用 workshop 造型工具和 crew 角色。
- * [OUTPUT]: 提供房屋、列车、角色、车载视角和逐帧更新。
+ * [INPUT]: 使用 workshop 造型工具、crew 道具和 delivery 坐标。
+ * [OUTPUT]: 提供房屋、列车、角色、礼盒、车载视角和逐帧更新。
  * [POS]: 场景层。按运动边界合批，独立控制每户窗光。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import * as T from 'three'
 import {pi,tau,snow,red,gold,pine,candy,cream,group,shape,box,tube,ball,ring,bake,star} from './workshop.js'
-import {crew} from './crew.js'
+import {stops} from './delivery.js'
+import {crew,parcel} from './crew.js'
 const bulbs=new T.MeshBasicMaterial({color:0xbd6844})
 function tree(g,x,z,h,festive=false){
   const f=group(g,x,0,z)
@@ -45,6 +46,7 @@ function house(parent,i,x,z,angle){
     slope.rotation.z=-s*pi/4
     box(slope,roof,0,0,0,2.55,.26,3.14)
     box(slope,snow,0,.15,0,2.59,.14,3.2)
+    for(let j=0;j<7;j++)ball(slope,snow,-1.18+.38*j,.23,-1.39,.32,.08+.06*Math.sin(j*3.8)**2,.26)
     for(let j=0;j<10;j++){
       ball(slope,snow,j*.27-1.21,.08,1.58,.155,.23,.12)
       ball(slope,j%2?cream:candy[j%5],j*.27-1.21,-.08,1.67,.081)
@@ -154,6 +156,14 @@ export function village(scene){
   for(const x of [-.14,.14])ball(man,0x241926,x,1.26,.35,.046)
   tube(man,0xff6800,0,1.16,.5,.087,.32,0).rotation.x=pi/2
   const droids=crew(scene)
+  const parcels=stops.map(({x,z},i)=>{
+    const gift=group(scene,x,.42,z)
+    parcel(gift,candy[i])
+    gift.scale.setScalar(2.05)
+    bake(gift)
+    gift.visible=false
+    return gift
+  })
   bake(base)
   base.children.forEach(m=>{m.receiveShadow=true;m.castShadow=true})
   for(const h of homes)h.g.children.forEach(m=>{m.castShadow=true})
@@ -189,6 +199,10 @@ export function village(scene){
   }
   function tick(t,trainTime=t,riding=false){
     droids.animate(t)
+    for(const pack of parcels)if(pack.visible){
+      pack.position.y=.47+.105*Math.sin(t*3)
+      pack.rotation.y=.38*Math.sin(t*1.9)
+    }
     bulbs.color.set(homes.every(h=>h.lit)?0xffffb0:0xbd6844)
     cars.forEach((car,j)=>{
       const a=speed*trainTime-.245*j
@@ -210,5 +224,5 @@ export function village(scene){
     gift.visible=garland.visible&&!riding
     gift.position.y=.16*Math.sin(t*2)
   }
-  return {homes,tick,cars,cabView,bots:droids.bots}
+  return {homes,parcels,tick,cars,cabView,bots:droids.bots}
 }

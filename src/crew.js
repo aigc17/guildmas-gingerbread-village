@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 使用 workshop 的造型工具和 Three.js 材质。
- * [OUTPUT]: 提供五个独立的工作角色和循环动作。
+ * [OUTPUT]: 提供五个角色、包裹造型和动态足迹。
  * [POS]: 角色层。把道具挂在手臂上，让动作与道具同步。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -8,7 +8,7 @@ import * as T from 'three'
 import {box,ball,tube,group,bake,candy,snow,star,gold,pi} from './workshop.js'
 const ink=0x182338
 const eyes=new T.MeshBasicMaterial({color:0x9affff})
-function parcel(g,c){
+export function parcel(g,c){
   box(g,c,0,0,0,.34,.33,.34)
   box(g,gold,0,0,0,.065,.35,.35)
   box(g,gold,0,0,0,.35,.35,.065)
@@ -51,7 +51,7 @@ export function crew(scene){
       box(tool,eyes,0,-.31,0,.18,.19,.24)
     }else if(i===1){
       parcel(tool,0xe64644)
-      parcel(group(scene,x+.12,.2,z+.48),0x189386)
+
     }else if(i===2){
       tube(tool,0x934621,0,.1,0,.035,.55)
       star(tool,0,.43,0,.16)
@@ -66,7 +66,17 @@ export function crew(scene){
     ball(bot,snow,-.31,.34,.1,.105)
     return {bot,head,arm,x}
   })
+  const prints=Array.from({length:10},(_,i)=>{
+    const mat=new T.MeshBasicMaterial({color:0x707da3,transparent:true,depthWrite:false})
+    return ball(scene,mat,0,.018,5.44+(i%2?.1:-.1),.125,.014,.065)
+  })
   function animate(t){
+    const step=Math.floor(t*3)
+    prints.forEach((mark,i)=>{
+      const age=(step-i+10)%10
+      mark.position.x=1.65*Math.sin((step-age)*.16)
+      mark.material.opacity=step<age?0:.54*(1-age/10)
+    })
     bots.forEach(({head,bot,arm,x},i)=>{
       const cycle=t*(1.7+i*.23)+i
       head.rotation.y=.34*Math.sin(cycle*.63)

@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
 [INPUT]: build.js 注入样式与交互入口。
-[OUTPUT]: 暴露画布、列车入口、控制区和读屏提示。
+[OUTPUT]: 暴露画布、任务栏、贺卡与控制区和读屏提示。
 [POS]: 发布模板。语义按钮与画布共享同一组点灯动作。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 -->
@@ -9,20 +9,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Gingerbread Village · Guildmas</title>
+<title>The Last Christmas Delivery · Guildmas</title>
 <!--license-->
 <style>/*style*/</style>
 </head>
 <body>
 <canvas id="sky" aria-hidden="true"></canvas>
 <canvas id="world" aria-label="Drag to orbit the village. Pinch or scroll to zoom."></canvas>
-<header><small>✦　 GUILDMAS　 /　 MUQI 　✦</small><h1>Gingerbread Village</h1></header>
+<header><small>✦　 GUILDMAS　 /　 MUQI 　✦</small><h1>The Last Christmas Delivery</h1></header>
 <nav aria-label="Village settings">
 <button id="ride" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="16" rx="4"/><path d="M5 11h14M12 3v8M8 15h1m6 0h1M8 18l-3 4m11-4 3 4M7 20h10"/></svg><span>Ride train</span></button>
 <button id="sun" aria-label="Daylight" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button>
 <button id="music" aria-label="Music" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M8 17V5l13-3v13M8 9l13-3"/><ellipse cx="5" cy="17" rx="3" ry="2.5"/><ellipse cx="18" cy="15" rx="3" ry="2.5"/></svg></button>
 <button id="reset" aria-label="Reset view"><svg viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg></button>
 </nav>
-<footer><div role="status"></div><section aria-label="Light the houses"></section></footer>
+<button id="marker" hidden></button>
+<footer><div id="mission"><button id="job"></button><button id="card" hidden>View card</button></div><div role="status"></div><section aria-label="Light the houses"></section></footer>
+<dialog aria-label="Your Guildmas postcard">
+<img alt="A moonlit Gingerbread Village with five gifts delivered, signed by muqi">
+<p>Five deliveries complete. Keep your postcard!</p>
+<div><a download="Guildmas-muqi.png">Save PNG</a><button id="share" hidden>Share</button><button id="back">Back to village</button></div>
+</dialog>
 <script>/*script*/</script>
 </body></html>

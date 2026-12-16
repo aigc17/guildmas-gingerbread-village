@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 读取昼夜、点灯进度、视口与动画时钟。
+ * [INPUT]: 读取昼夜、通关进度、贺卡或窗口尺寸与动画时钟。
  * [OUTPUT]: 提供极光背景、烟花和三维雪橇的绘制入口。
  * [POS]: 远景层。雪橇独立投影，环视村庄时仍沿天际线飞行。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -88,10 +88,10 @@ export function skyShow(canvas){
   scene.add(sun,new T.HemisphereLight(0xfff5ef,0x9ea8ef,1.7))
   const fly=sleigh(scene)
   let w,h,day,back,last=-1,launch=null
-  function resize(isDay){
+  function resize(isDay,width=innerWidth,height=innerHeight){
     day=isDay
-    w=canvas.width=innerWidth
-    h=canvas.height=innerHeight
+    w=canvas.width=width
+    h=canvas.height=height
     const half=10*w/h
     Object.assign(camera,{left:-half,right:half,top:10,bottom:-10})
     camera.updateProjectionMatrix()
@@ -135,6 +135,7 @@ export function skyShow(canvas){
       c.lineTo(w,h);c.fill()
     }
     last=-1
+    launch=null
   }
   function fireworks(t){
     const radius=Math.min(w*.13,h*.14)
@@ -160,8 +161,8 @@ export function skyShow(canvas){
     }
     ctx.globalAlpha=1
   }
-  return {resize,render(renderer,t,complete){
-    fly(t,20*w/h,20)
+  return {resize,render(renderer,t,complete,arrival){
+    fly(arrival,20*w/h,20)
     if(complete&&launch===null)launch=t-.32
     if(!complete)launch=null
     if(last===-1||complete||last===1){
@@ -169,7 +170,7 @@ export function skyShow(canvas){
       if(complete)fireworks(t-launch)
       last=Number(complete)
     }
-    renderer.render(scene,camera)
+    if(arrival!==null)renderer.render(scene,camera)
     renderer.clearDepth()
   }}
 }

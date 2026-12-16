@@ -1,8 +1,9 @@
 # src/
 > L2 | 父级: [项目地图](../CLAUDE.md)
 
-scene.html: SVG 定义房屋轮廓、窗光和可聚焦区域。
-interaction.css: 根据点灯状态绘制窗光、粒子与字幕。
-interaction.js: 接收指针或键盘输入，同步房屋状态和字幕。
+scene.html: 定义画布、设置按钮和读屏反馈。构建时注入资源。
+interaction.css: 按屏幕方向布局。昼夜状态决定文字对比度。
+interaction.js: 统一相机、点灯和音乐状态。按帧驱动场景。
+village.js: 创建雪村网格。按材质合批，保留每户独立窗光。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
